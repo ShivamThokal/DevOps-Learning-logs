@@ -35,3 +35,4 @@
 - [Day 7 - AWS EBS Volumes and Linux Mounting](B---AWS-Logs/day-07-AWS_EBS_Volumes_and_Linux_Mounting/notes.md)
 - [Day 8 - AWS EBS Persistent Mounting and Snapshots](B---AWS-Logs/day-08-AWS_EBS_Persistent_Mounting_and_Snapshots/notes.md)
 - [Day 9 - AWS EFS](B---AWS-Logs/day-09-AWS-EFS/notes.md)
+- [Day 10 - Revision and SSH Key-Based Login Using CLI](B---AWS-Logs/day-10-Revision-SSH_Key_Based_login_using_CLI/notes.md)
