@@ -36,6 +36,22 @@ To enable communication between VPC 1 and VPC 3, we need a separate peering conn
 
 We will create two VPCs and connect them using VPC Peering.
 
+**Network architecture:**
+
+| Resource | VPC 1 | VPC 2 |
+|---|---|---|
+| VPC Name | `vpc1` | `vpc2` |
+| CIDR | `192.168.0.0/16` | `172.16.0.0/16` |
+| Subnet | `subnet1` | `subnet2` |
+| Subnet CIDR | `192.168.1.0/24` | `172.16.1.0/24` |
+| Internet Gateway | `my-igw1` | `my-igw2` |
+| Route Table | `public-rt1` | `public-rt2` |
+| EC2 | `ec2-vpc1` | `ec2-vpc2` |
+
+Both VPCs must be created in the same Region for this example.
+
+### Part A: Create and Configure VPC 1
+
 #### Step 1: Create VPC 1
 
 1. Open the AWS Management Console.
@@ -68,7 +84,7 @@ We will create two VPCs and connect them using VPC Peering.
 
 5. Click **Create subnet**.
 
-#### Step 3: Make the subnet public
+#### Step 3: Enable Auto-Assign Public IPv4
 
 1. Select `subnet1`.
 2. Click **Actions → Edit subnet settings**.
@@ -82,90 +98,209 @@ We will create two VPCs and connect them using VPC Peering.
 1. Navigate to **Internet Gateways**.
 2. Click **Create internet gateway**.
 3. Enter the name `my-igw1`.
-4. Create the gateway.
+4. Click **Create internet gateway**.
 5. Select the gateway.
 6. Click **Actions → Attach to a VPC**.
 7. Select `vpc1`.
-8. Attach the gateway.
+8. Click **Attach internet gateway**.
 
-#### Step 5: Configure the route table of VPC 1
+#### Step 5: Create and configure the route table of VPC 1
 
 1. Navigate to **Route Tables**.
-2. Select the route table associated with `subnet1`.
-3. Open the **Routes** tab.
-4. Click **Edit routes**.
-5. Add the following route:
+2. Click **Create route table**.
+3. Enter the following details:
+
+| Configuration | Value |
+|---|---|
+| Name | `public-rt1` |
+| VPC | `vpc1` |
+
+4. Click **Create route table**.
+5. Select `public-rt1`.
+6. Open the **Routes** tab.
+7. Click **Edit routes**.
+8. Add the following route:
 
 | Destination | Target |
 |---|---|
 | `192.168.0.0/16` | local (automatically created) |
 | `0.0.0.0/0` | Internet Gateway (`my-igw1`) |
 
-6. Save the changes.
-7. Open **Subnet associations**.
-8. Associate `subnet1` with this route table if it is not already associated.
+9. Click **Save changes**.
+10. Open the **Subnet associations** tab.
+11. Click **Edit subnet associations**.
+12. Select `subnet1`.
+13. Save the changes.
+
+Now `subnet1` has a route to the Internet Gateway and is configured as a public subnet.
 
 #### Step 6: Launch EC2 in VPC 1
 
-1. Navigate to EC2 → Launch instance.
-2. Select Ubuntu as the AMI.
-3. Select the required instance type.
-4. Choose the required key pair.
-5. Under Network settings, select:
-   - VPC: `vpc1`
-   - Subnet: `subnet1`
-   - Auto-assign public IP: Enable
-6. Configure the Security Group.
-7. Allow SSH (TCP 22) from your own public IP.
-8. Launch the instance.
+1. Navigate to **EC2 → Instances**.
+2. Click **Launch instances**.
+3. Enter the instance name `ec2-vpc1`.
+4. Select Ubuntu as the AMI.
+5. Select the required instance type.
+6. Choose an existing key pair or create a new one.
+7. Under **Network settings**, click **Edit**.
+8. Configure:
+
+| Configuration | Value |
+|---|---|
+| VPC | `vpc1` |
+| Subnet | `subnet1` |
+| Auto-assign public IP | Enable |
+| Security Group | Create or select a Security Group |
+
+9. Configure the Security Group.
+10. Allow SSH (TCP 22) from your own public IP.
+11. Click **Launch instance**.
 
 ---
 
-### Step 7: Create VPC 2
+### Part B: Create and Configure VPC 2
 
-Navigate to VPC → Your VPCs → Create VPC.
+#### Step 7: Create VPC 2
+
+1. Open the AWS Management Console.
+2. Navigate to **VPC → Your VPCs**.
+3. Click **Create VPC**.
+4. Enter the following details:
 
 | Configuration | Value |
 |---|---|
 | Name | `vpc2` |
-| IPv4 CIDR | `172.168.0.0/16` |
+| IPv4 CIDR | `172.16.0.0/16` |
+| IPv6 CIDR | No IPv6 CIDR block |
+| Tenancy | Default |
 
-Create the VPC.
+5. Click **Create VPC**.
 
-> The example CIDR `172.168.0.0/16` is used here to demonstrate non-overlapping networks. For an actual private VPC, prefer an RFC1918 private range such as `172.16.0.0/16`.
+> Important: `172.16.0.0/16` is an RFC1918 private IPv4 range. It does not overlap with VPC 1 (`192.168.0.0/16`).
 
-### Step 8: Create a subnet in VPC 2
+#### Step 8: Create a subnet in VPC 2
 
-1. Navigate to Subnets.
-2. Click Create subnet.
+1. Navigate to **VPC → Subnets**.
+2. Click **Create subnet**.
 3. Select `vpc2`.
-4. Enter:
+4. Enter the following details:
 
 | Configuration | Value |
 |---|---|
 | Subnet name | `subnet2` |
-| IPv4 CIDR | `172.168.1.0/24` |
+| IPv4 CIDR | `172.16.1.0/24` |
+| Availability Zone | Select any available AZ |
 
-5. Create the subnet.
+5. Click **Create subnet**.
 
-### Step 9: Launch EC2 in VPC 2
+#### Step 9: Enable Auto-Assign Public IPv4 in VPC 2
 
-1. Navigate to EC2 → Launch instance.
-2. Select Ubuntu as the AMI.
-3. Select the required instance type and key pair.
-4. Under Network settings, select:
-   - VPC: `vpc2`
-   - Subnet: `subnet2`
-5. Configure the Security Group.
-6. Launch the instance.
+1. Navigate to **VPC → Subnets**.
+2. Select `subnet2`.
+3. Click **Actions → Edit subnet settings**.
+4. Enable **Auto-assign public IPv4 address**.
+5. Save the changes.
 
-You can assign public IPs to both EC2 instances for initial SSH access. However, VPC Peering communication itself will use their private IP addresses.
+> Note: Auto-assigning a public IPv4 address does not make a subnet public by itself. A route to an Internet Gateway is also required.
+
+#### Step 10: Create and attach an Internet Gateway to VPC 2
+
+1. Navigate to **VPC → Internet Gateways**.
+2. Click **Create internet gateway**.
+3. Enter the name `my-igw2`.
+4. Click **Create internet gateway**.
+5. Select `my-igw2`.
+6. Click **Actions → Attach to a VPC**.
+7. Select `vpc2`.
+8. Click **Attach internet gateway**.
+
+#### Step 11: Create and configure the route table of VPC 2
+
+1. Navigate to **VPC → Route Tables**.
+2. Click **Create route table**.
+3. Enter the following details:
+
+| Configuration | Value |
+|---|---|
+| Name | `public-rt2` |
+| VPC | `vpc2` |
+
+4. Click **Create route table**.
+5. Select `public-rt2`.
+6. Open the **Routes** tab.
+7. Click **Edit routes**.
+8. Add the following route:
+
+| Destination | Target |
+|---|---|
+| `172.16.0.0/16` | local (automatically created) |
+| `0.0.0.0/0` | Internet Gateway (`my-igw2`) |
+
+9. Click **Save changes**.
+10. Open the **Subnet associations** tab.
+11. Click **Edit subnet associations**.
+12. Select `subnet2`.
+13. Save the changes.
+
+Now `subnet2` has a route to the Internet Gateway and is configured as a public subnet.
+
+#### Step 12: Launch EC2 in VPC 2
+
+1. Navigate to **EC2 → Instances**.
+2. Click **Launch instances**.
+3. Enter the instance name `ec2-vpc2`.
+4. Select Ubuntu as the AMI.
+5. Select the required instance type.
+6. Choose an existing key pair or create a new one.
+7. Under **Network settings**, click **Edit**.
+8. Configure:
+
+| Configuration | Value |
+|---|---|
+| VPC | `vpc2` |
+| Subnet | `subnet2` |
+| Auto-assign public IP | Enable |
+| Security Group | Create or select a Security Group |
+
+9. Configure the Security Group.
+10. Allow SSH (TCP 22) from your own public IP.
+11. Click **Launch instance**.
+
+#### Step 13: Verify EC2 connectivity in both VPCs
+
+1. Wait until both EC2 instances are running.
+2. Select `ec2-vpc1` and copy its public IPv4 address.
+3. Connect using SSH:
+
+```bash
+ssh -i "cloudblitz.pem" ubuntu@<PUBLIC-IP-OF-EC2-VPC1>
+```
+
+4. Repeat the process for `ec2-vpc2`:
+
+```bash
+ssh -i "cloudblitz.pem" ubuntu@<PUBLIC-IP-OF-EC2-VPC2>
+```
+
+5. Verify the network configuration:
+
+```bash
+ip addr
+```
+
+```bash
+ip route
+```
+
+At this stage, both EC2 instances should be independently accessible through their public IP addresses, provided the Security Groups and network configuration allow SSH.
 
 ---
 
-### Step 10: Create VPC Peering Connection
+### Part C: Configure VPC Peering
 
-1. Navigate to VPC → **Peering Connections**.
+#### Step 14: Create VPC Peering Connection
+
+1. Navigate to **VPC → Peering Connections**.
 2. Click **Create peering connection**.
 3. Enter:
 
@@ -181,9 +316,9 @@ You can assign public IPs to both EC2 instances for initial SSH access. However,
 
 If the VPCs are in different accounts, enter the accepter account ID and select its Region and VPC.
 
-### Step 11: Accept the Peering Connection
+#### Step 15: Accept the Peering Connection
 
-1. Navigate to Peering Connections.
+1. Navigate to **VPC → Peering Connections**.
 2. Select the newly created connection.
 3. Click **Actions → Accept request**.
 4. Confirm the request.
@@ -192,38 +327,39 @@ The peering connection status should become **Active**.
 
 > Important: An active peering connection alone does not enable communication. You must also configure the route tables and Security Groups.
 
-### Step 12: Configure Route Table of VPC 1
+#### Step 16: Configure Route Table of VPC 1
 
-1. Navigate to Route Tables.
-2. Select the route table associated with `subnet1`.
-3. Open the Routes tab.
-4. Click Edit routes.
+1. Navigate to **VPC → Route Tables**.
+2. Select `public-rt1`, associated with `subnet1`.
+3. Open the **Routes** tab.
+4. Click **Edit routes**.
 5. Add:
 
 | Destination | Target |
 |---|---|
-| `172.168.0.0/16` | VPC Peering Connection (`pcx-...`) |
+| `172.16.0.0/16` | VPC Peering Connection (`pcx-...`) |
 
-6. Save changes.
+6. Click **Save changes**.
 
 This route tells VPC 1 to send traffic destined for VPC 2 through the peering connection.
 
-### Step 13: Configure Route Table of VPC 2
+#### Step 17: Configure Route Table of VPC 2
 
-1. Select the route table associated with `subnet2`.
-2. Open the Routes tab.
-3. Click Edit routes.
-4. Add:
+1. Navigate to **VPC → Route Tables**.
+2. Select `public-rt2`, associated with `subnet2`.
+3. Open the **Routes** tab.
+4. Click **Edit routes**.
+5. Add:
 
 | Destination | Target |
 |---|---|
 | `192.168.0.0/16` | VPC Peering Connection (`pcx-...`) |
 
-5. Save changes.
+6. Click **Save changes**.
 
-Both VPCs now have routes to each other.
+Both VPCs now have routes to each other through the peering connection.
 
-### Step 14: Configure Security Groups
+#### Step 18: Configure Security Groups
 
 Security Groups must allow the required traffic.
 
@@ -233,7 +369,7 @@ Add an inbound rule:
 
 | Type | Protocol | Port | Source |
 |---|---|---|---|
-| SSH | TCP | 22 | `172.168.0.0/16` |
+| SSH | TCP | 22 | `172.16.0.0/16` |
 
 **Security Group of EC2 in VPC 2:**
 
@@ -243,15 +379,15 @@ Add an inbound rule:
 |---|---|---|---|
 | SSH | TCP | 22 | `192.168.0.0/16` |
 
-For testing, you can allow ICMP (IPv4) from the other VPC's CIDR to test connectivity using `ping`.
+For testing, you can also allow ICMP (IPv4) from the other VPC's CIDR to test connectivity using `ping`.
 
 > Use only the required ports and protocols. Do not open all traffic unnecessarily.
 
-### Step 15: Test VPC Peering
+#### Step 19: Test VPC Peering
 
-Connect to EC2 in VPC 1 using SSH.
-
-Run:
+1. Connect to EC2 in VPC 1 using SSH.
+2. Copy the **private IPv4 address** of EC2 in VPC 2.
+3. Run:
 
 ```bash
 ping <PRIVATE-IP-OF-EC2-IN-VPC-2>
@@ -260,14 +396,16 @@ ping <PRIVATE-IP-OF-EC2-IN-VPC-2>
 Example:
 
 ```bash
-ping 172.168.1.10
+ping 172.16.1.10
 ```
 
-You can also test SSH connectivity:
+You can also test SSH connectivity using the private IP:
 
 ```bash
 ssh -i "cloudblitz.pem" ubuntu@<PRIVATE-IP-OF-EC2-IN-VPC-2>
 ```
+
+> For SSH from one EC2 instance to another, the private key must be made available securely to the source instance. Avoid copying private keys onto EC2 instances. Consider AWS Systems Manager Session Manager or SSH agent forwarding for safer access.
 
 If connectivity fails, verify:
 
@@ -277,6 +415,7 @@ If connectivity fails, verify:
 - NACL rules allow the traffic in both directions.
 - The destination instance is running.
 - The operating system firewall permits the traffic.
+- The destination private IP is correct.
 
 ---
 
@@ -598,6 +737,16 @@ If inbound SSH (port 22) is allowed, the outbound rules must also permit the res
 
 17. **Use least-privilege rules** in Security Groups and NACLs. Allow only the required source IP ranges, protocols and ports.
 
+18. **Both VPCs need their own network configuration.** Each VPC requires its own subnet, Internet Gateway, route table and EC2 configuration if independent internet access is required.
+
+19. **VPC Peering does not automatically provide internet access.** Internet connectivity and VPC-to-VPC communication use separate routes.
+
+20. **Use private IP addresses for communication over VPC Peering.** Public IP addresses are not required for private communication between peered VPCs.
+
+21. **An EC2 instance must have a route to the destination VPC and the destination must have a return route.** Both directions are required.
+
+22. **For SSH between EC2 instances,** the destination Security Group must allow TCP port 22 from the source VPC or source instance as appropriate.
+
 ---
 
 # 8. Quick Revision
@@ -612,3 +761,9 @@ If inbound SSH (port 22) is allowed, the outbound rules must also permit the res
 | NACL | Stateless firewall at subnet level |
 | Internet Gateway | Provides internet routing for public subnets |
 | Route Table | Determines where network traffic is directed |
+| Subnet | Divides a VPC into smaller network ranges |
+| NAT Gateway | Allows private subnet resources to initiate outbound internet connections |
+
+---
+
+**Dated:** 3 December 2026
