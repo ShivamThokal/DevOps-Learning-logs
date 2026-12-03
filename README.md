@@ -38,3 +38,4 @@
 - [Day 10 - Revision and SSH Key-Based Login Using CLI](B---AWS-Logs/day-10-Revision-SSH_Key_Based_login_using_CLI/notes.md)
 - [Day 11 - IP Addressing and CIDR Notes](B---AWS-Logs/day-11-IP_Addressing_and_CIDR_Notes/notes.md)
 - [Day 12 - AWS VPC CIDR Calculation and Implementation](B---AWS-Logs/day-12-AWS_VPC_CIDR_Calculation_and_Implementation/notes.md)
+- [Day 13 - AWS NAT Gateway Private Subnet Internet Access](B---AWS-Logs/day-13-AWS_NAT_Gateway_Private_Subnet_Internet_Access/notes.md)
