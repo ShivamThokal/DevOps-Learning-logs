@@ -4,12 +4,13 @@
 
 ### What is VPC Peering?
 
-VPC Peering is a networking connection that allows two VPCs to communicate with each other privately using their private IP addresses.
+VPC Peering is a networking connection that allows two VPCs to communicate privately using their private IP addresses.
 
 - Connects two VPCs through a private network connection.
 - VPCs can be in the same AWS Region or different AWS Regions.
 - VPCs can belong to the same AWS account or different AWS accounts.
-- The CIDR ranges of the two VPCs must not overlap.
+- The IPv4 CIDR ranges of the two VPCs must not overlap.
+- Traffic between peered VPCs does not travel through the public internet.
 
 ### Important concept: VPC Peering is non-transitive
 
@@ -48,7 +49,9 @@ We will create two VPCs and connect them using VPC Peering.
 | Route Table | `public-rt1` | `public-rt2` |
 | EC2 | `ec2-vpc1` | `ec2-vpc2` |
 
-Both VPCs must be created in the same Region for this example.
+Both VPCs will be created in the same Region for this example.
+
+> CIDR note: Both ranges above belong to RFC 1918 private IPv4 address space. Use these ranges consistently throughout the practical.
 
 ### Part A: Create and Configure VPC 1
 
@@ -108,7 +111,7 @@ Both VPCs must be created in the same Region for this example.
 
 1. Navigate to **Route Tables**.
 2. Click **Create route table**.
-3. Enter the following details:
+3. Enter:
 
 | Configuration | Value |
 |---|---|
@@ -134,6 +137,8 @@ Both VPCs must be created in the same Region for this example.
 
 Now `subnet1` has a route to the Internet Gateway and is configured as a public subnet.
 
+> Important: A subnet uses the main route table automatically if it does not have an explicit association. For this practical, explicitly associate `subnet1` with `public-rt1`.
+
 #### Step 6: Launch EC2 in VPC 1
 
 1. Navigate to **EC2 → Instances**.
@@ -154,7 +159,8 @@ Now `subnet1` has a route to the Internet Gateway and is configured as a public 
 
 9. Configure the Security Group.
 10. Allow SSH (TCP 22) from your own public IP.
-11. Click **Launch instance**.
+11. Keep the default outbound rule allowing all traffic for this learning exercise.
+12. Click **Launch instance**.
 
 ---
 
@@ -165,7 +171,7 @@ Now `subnet1` has a route to the Internet Gateway and is configured as a public 
 1. Open the AWS Management Console.
 2. Navigate to **VPC → Your VPCs**.
 3. Click **Create VPC**.
-4. Enter the following details:
+4. Enter:
 
 | Configuration | Value |
 |---|---|
@@ -176,14 +182,14 @@ Now `subnet1` has a route to the Internet Gateway and is configured as a public 
 
 5. Click **Create VPC**.
 
-> Important: `172.16.0.0/16` is an RFC1918 private IPv4 range. It does not overlap with VPC 1 (`192.168.0.0/16`).
+> Important: `172.16.0.0/16` is an RFC 1918 private IPv4 range. It does not overlap with VPC 1 (`192.168.0.0/16`).
 
 #### Step 8: Create a subnet in VPC 2
 
 1. Navigate to **VPC → Subnets**.
 2. Click **Create subnet**.
 3. Select `vpc2`.
-4. Enter the following details:
+4. Enter:
 
 | Configuration | Value |
 |---|---|
@@ -218,7 +224,7 @@ Now `subnet1` has a route to the Internet Gateway and is configured as a public 
 
 1. Navigate to **VPC → Route Tables**.
 2. Click **Create route table**.
-3. Enter the following details:
+3. Enter:
 
 | Configuration | Value |
 |---|---|
@@ -229,7 +235,7 @@ Now `subnet1` has a route to the Internet Gateway and is configured as a public 
 5. Select `public-rt2`.
 6. Open the **Routes** tab.
 7. Click **Edit routes**.
-8. Add the following route:
+8. Add:
 
 | Destination | Target |
 |---|---|
@@ -264,9 +270,10 @@ Now `subnet2` has a route to the Internet Gateway and is configured as a public 
 
 9. Configure the Security Group.
 10. Allow SSH (TCP 22) from your own public IP.
-11. Click **Launch instance**.
+11. Keep the default outbound rule allowing all traffic for this learning exercise.
+12. Click **Launch instance**.
 
-#### Step 13: Verify EC2 connectivity in both VPCs
+#### Step 13: Verify independent EC2 connectivity
 
 1. Wait until both EC2 instances are running.
 2. Select `ec2-vpc1` and copy its public IPv4 address.
@@ -359,63 +366,288 @@ This route tells VPC 1 to send traffic destined for VPC 2 through the peering co
 
 Both VPCs now have routes to each other through the peering connection.
 
-#### Step 18: Configure Security Groups
+> Important: The route must exist in the route table actually associated with the subnet where each EC2 instance is running. If a subnet has no explicit association, it uses the VPC's main route table.
 
-Security Groups must allow the required traffic.
+#### Step 18: Configure Security Groups (IMPORTANT)
 
-**Security Group of EC2 in VPC 1:**
+Security Groups are stateful virtual firewalls associated with EC2 network interfaces.
 
-Add an inbound rule:
+For this practical, use separate Security Groups:
+
+- `sg-vpc1` for EC2 in VPC 1.
+- `sg-vpc2` for EC2 in VPC 2.
+
+Both Security Groups belong to their respective VPCs. They do not need to be the same Security Group, and no manual association with the VPC Peering connection is required.
+
+**A. Security Group of EC2 in VPC 1**
+
+Inbound rules:
 
 | Type | Protocol | Port | Source |
 |---|---|---|---|
-| SSH | TCP | 22 | `172.16.0.0/16` |
+| SSH | TCP | 22 | Your public IP/CIDR |
+| All ICMP - IPv4 | ICMP | All | `172.16.0.0/16` |
 
-**Security Group of EC2 in VPC 2:**
+Outbound rules:
 
-Add an inbound rule:
+| Type | Destination |
+|---|---|
+| All traffic | `0.0.0.0/0` |
+
+**B. Security Group of EC2 in VPC 2**
+
+Inbound rules:
 
 | Type | Protocol | Port | Source |
 |---|---|---|---|
-| SSH | TCP | 22 | `192.168.0.0/16` |
+| SSH | TCP | 22 | Your public IP/CIDR |
+| All ICMP - IPv4 | ICMP | All | `192.168.0.0/16` |
 
-For testing, you can also allow ICMP (IPv4) from the other VPC's CIDR to test connectivity using `ping`.
+Outbound rules:
 
-> Use only the required ports and protocols. Do not open all traffic unnecessarily.
+| Type | Destination |
+|---|---|
+| All traffic | `0.0.0.0/0` |
 
-#### Step 19: Test VPC Peering
+**Why do we need All ICMP - IPv4?**
 
-1. Connect to EC2 in VPC 1 using SSH.
-2. Copy the **private IPv4 address** of EC2 in VPC 2.
-3. Run:
+SSH and Ping use different protocols.
+
+| Feature | SSH | Ping |
+|---|---|---|
+| Protocol | TCP | ICMP |
+| Port | 22 | No port |
+| Purpose | Remotely access an EC2 instance | Check network reachability |
+| Security Group rule | SSH | All ICMP - IPv4 |
+
+If you allow only SSH (TCP port 22), SSH can work while Ping fails.
+
+For two-way Ping, add an inbound All ICMP - IPv4 rule to both Security Groups, using the other VPC's CIDR as the source.
+
+For one-way Ping, the destination Security Group must permit the incoming ICMP request. The source Security Group's outbound rules must also permit the traffic.
+
+> Security Groups are stateful. When an inbound request is allowed, its response traffic is automatically allowed. You do not need a separate inbound rule for the response on the source instance.
+
+#### Step 19: Check Network ACLs (NACLs)
+
+NACLs work at the subnet level and are stateless.
+
+For the initial connectivity test, verify the NACL associated with each EC2 subnet.
+
+If using the default NACL, its default inbound and outbound rules normally allow all traffic.
+
+If using a custom NACL, ensure that it permits the required ICMP traffic.
+
+For two-way Ping:
+
+**VPC 1 subnet NACL**
+
+| Direction | Protocol | Source/Destination | Action |
+|---|---|---|---|
+| Inbound | All ICMP - IPv4 | `172.16.0.0/16` | ALLOW |
+| Outbound | All ICMP - IPv4 | `172.16.0.0/16` | ALLOW |
+
+**VPC 2 subnet NACL**
+
+| Direction | Protocol | Source/Destination | Action |
+|---|---|---|---|
+| Inbound | All ICMP - IPv4 | `192.168.0.0/16` | ALLOW |
+| Outbound | All ICMP - IPv4 | `192.168.0.0/16` | ALLOW |
+
+> Important: NACL rules are evaluated in ascending order. A lower-numbered matching DENY rule can block traffic even if a later ALLOW rule exists.
+
+For SSH and other TCP connections, also allow the appropriate ephemeral return ports in the NACL rules. Do not assume that allowing only TCP port 22 in both directions is sufficient.
+
+#### Step 20: Check the operating system firewall
+
+Security Groups and NACLs are not the only security layers. The operating system running on EC2 can also block traffic.
+
+For Ubuntu:
 
 ```bash
-ping <PRIVATE-IP-OF-EC2-IN-VPC-2>
+sudo ufw status verbose
+```
+
+For Amazon Linux, check firewalld:
+
+```bash
+sudo systemctl status firewalld
+```
+
+If a firewall is enabled, inspect its rules and ensure that the required traffic is permitted.
+
+Do not disable the firewall blindly.
+
+#### Step 21: Test VPC Peering
+
+**A. Check the private IP addresses**
+
+Connect to both EC2 instances and run:
+
+```bash
+ip -br addr
+```
+
+Identify the actual private IP address of each instance.
+
+**B. Test Ping from VPC 1 to VPC 2**
+
+Connect to EC2 in VPC 1 and execute:
+
+```bash
+ping -c 4 <PRIVATE-IP-OF-EC2-VPC2>
 ```
 
 Example:
 
 ```bash
-ping 172.16.1.10
+ping -c 4 172.16.1.10
 ```
 
-You can also test SSH connectivity using the private IP:
+**C. Test Ping from VPC 2 to VPC 1**
+
+Connect to EC2 in VPC 2 and execute:
 
 ```bash
-ssh -i "cloudblitz.pem" ubuntu@<PRIVATE-IP-OF-EC2-IN-VPC-2>
+ping -c 4 <PRIVATE-IP-OF-EC2-VPC1>
 ```
 
-> For SSH from one EC2 instance to another, the private key must be made available securely to the source instance. Avoid copying private keys onto EC2 instances. Consider AWS Systems Manager Session Manager or SSH agent forwarding for safer access.
+Example:
 
-If connectivity fails, verify:
+```bash
+ping -c 4 192.168.1.10
+```
 
-- Peering connection status is Active.
-- Both route tables have the correct routes.
-- Security Groups allow the required traffic.
-- NACL rules allow the traffic in both directions.
-- The destination instance is running.
-- The operating system firewall permits the traffic.
-- The destination private IP is correct.
+**D. Test SSH using the private IP**
+
+From EC2 in VPC 1:
+
+```bash
+ssh ubuntu@<PRIVATE-IP-OF-EC2-VPC2>
+```
+
+For SSH authentication, the appropriate private key must be available securely on the source instance or an approved authentication method must be configured.
+
+Avoid copying private keys onto EC2 instances. Consider AWS Systems Manager Session Manager or SSH agent forwarding for safer access.
+
+> For SSH testing over VPC Peering, the destination Security Group must allow TCP port 22 from the source VPC CIDR or an appropriate source security group reference.
+
+---
+
+### Part D: Troubleshoot VPC Peering
+
+If the instances cannot communicate, troubleshoot in this order.
+
+#### Step 1: Verify VPC Peering status
+
+Navigate to **VPC → Peering Connections**.
+
+Check:
+
+- Status must be `Active`.
+- Requester VPC must be correct.
+- Accepter VPC must be correct.
+- VPC CIDRs must not overlap.
+
+#### Step 2: Verify route tables
+
+**VPC 1 route table**
+
+| Destination | Target |
+|---|---|
+| `192.168.0.0/16` | local |
+| `0.0.0.0/0` | Internet Gateway |
+| `172.16.0.0/16` | VPC Peering Connection |
+
+**VPC 2 route table**
+
+| Destination | Target |
+|---|---|
+| `172.16.0.0/16` | local |
+| `0.0.0.0/0` | Internet Gateway |
+| `192.168.0.0/16` | VPC Peering Connection |
+
+Check that each route table is associated with the subnet containing the relevant EC2 instance.
+
+#### Step 3: Verify Security Groups
+
+For two-way Ping:
+
+- VPC 1 Security Group inbound: All ICMP - IPv4 from `172.16.0.0/16`.
+- VPC 2 Security Group inbound: All ICMP - IPv4 from `192.168.0.0/16`.
+- Both outbound configurations must permit the required traffic.
+
+For SSH:
+
+- Destination Security Group must allow TCP port 22 from the source IP/CIDR.
+- Source outbound rules must permit TCP port 22.
+
+#### Step 4: Verify NACLs
+
+- Check the NACL associated with each subnet.
+- Allow the required inbound and outbound ICMP traffic.
+- Check for earlier DENY rules.
+- For TCP connections, allow the required ephemeral return ports.
+
+#### Step 5: Verify private IP addresses
+
+On both instances:
+
+```bash
+ip -br addr
+```
+
+Make sure you are using the actual private IP addresses.
+
+#### Step 6: Check the operating system firewall
+
+Ubuntu:
+
+```bash
+sudo ufw status verbose
+```
+
+Amazon Linux:
+
+```bash
+sudo systemctl status firewalld
+```
+
+#### Step 7: Check the route selected by Linux
+
+From EC2 in VPC 1:
+
+```bash
+ip route get 172.16.1.10
+```
+
+Replace the example with the actual private IP of EC2 in VPC 2.
+
+This command shows which local interface and route Linux will use to reach the destination.
+
+#### Step 8: Use AWS Reachability Analyzer
+
+1. Navigate to **VPC → Reachability Analyzer**.
+2. Click **Create and analyze path**.
+3. Select the source EC2 network interface.
+4. Select the destination EC2 network interface.
+5. Choose the supported protocol and path settings.
+6. Analyze the path.
+
+Reachability Analyzer helps identify network configuration problems involving route tables, Security Groups and NACLs.
+
+It analyzes the configured network path; it does not send an actual Ping packet.
+
+### Important: Why SSH can work while Ping fails
+
+Suppose SSH is allowed but ICMP is not.
+
+- SSH uses TCP port 22.
+- Ping uses ICMP Echo Request and Echo Reply.
+- Allowing TCP port 22 does not automatically allow ICMP.
+- Therefore, SSH may work while Ping fails.
+
+**Remember:** For two-way Ping, configure inbound All ICMP - IPv4 in both Security Groups, using the other VPC's CIDR as the source.
 
 ---
 
@@ -440,7 +672,7 @@ Think of it as a virtual network card attached to an EC2 instance.
 
 ### Uses of ENI
 
-1. **Network failover:** Move an interface between compatible EC2 instances to maintain network identity.
+1. **Network failover:** Move a secondary interface between compatible EC2 instances in the same Availability Zone.
 2. **Multiple network interfaces:** Attach additional ENIs to an instance when supported.
 3. **Multiple private IP addresses:** Assign additional private IP addresses.
 4. **Network separation:** Use different interfaces for different network purposes.
@@ -448,10 +680,9 @@ Think of it as a virtual network card attached to an EC2 instance.
 ### Practical: Create an ENI
 
 1. Open AWS Console.
-2. Navigate to VPC.
-3. Select **Network Interfaces**.
-4. Click **Create network interface**.
-5. Enter the following details:
+2. Navigate to **EC2 → Network Interfaces** or **VPC → Network Interfaces**.
+3. Click **Create network interface**.
+4. Enter:
 
 | Configuration | Value |
 |---|---|
@@ -460,7 +691,7 @@ Think of it as a virtual network card attached to an EC2 instance.
 | Private IPv4 address | Automatic or manually specified |
 | Security Group | Select the required Security Group |
 
-6. Click **Create network interface**.
+5. Click **Create network interface**.
 
 ### Attach ENI to EC2
 
@@ -469,7 +700,11 @@ Think of it as a virtual network card attached to an EC2 instance.
 3. Select the EC2 instance.
 4. Attach the network interface.
 
-> Important: The ENI and EC2 instance must be in the same Availability Zone. The instance type must support the number of network interfaces being attached.
+> Important:
+> - The ENI and EC2 instance must be in the same Availability Zone.
+> - The instance type must support the number of network interfaces being attached.
+> - A primary network interface cannot be detached from an instance.
+> - A secondary ENI can be detached and attached to another compatible instance in the same Availability Zone.
 
 ---
 
@@ -490,7 +725,7 @@ An Elastic IP provides a fixed public IPv4 address that you can retain and remap
 ### Practical: Allocate an Elastic IP
 
 1. Open AWS Console.
-2. Navigate to EC2.
+2. Navigate to **EC2**.
 3. Under **Network & Security**, select **Elastic IPs**.
 4. Click **Allocate Elastic IP address**.
 5. Select the required network border group and allocation settings.
@@ -516,7 +751,10 @@ When you no longer need an Elastic IP:
 5. Click **Actions → Release Elastic IP address**.
 6. Confirm release.
 
-> Important: Disassociating an Elastic IP does not release it. You must release it separately to stop charges associated with the allocated address.
+> Important:
+> - Disassociating an Elastic IP does not release it.
+> - You must release it separately to return the address to AWS.
+> - AWS charges for public IPv4 addresses, including Elastic IPs, according to current public IPv4 pricing.
 
 ---
 
@@ -551,7 +789,7 @@ It acts like a firewall for a subnet.
 ### Practical: Create a Custom NACL
 
 1. Open AWS Console.
-2. Navigate to VPC.
+2. Navigate to **VPC**.
 3. Under Security, select **Network ACLs**.
 4. Click **Create network ACL**.
 5. Enter:
@@ -567,6 +805,8 @@ It acts like a firewall for a subnet.
 4. Select the subnet you want to protect.
 5. Save the changes.
 
+> A subnet is associated with exactly one NACL at a time. When a custom NACL is associated with a subnet, it replaces the previous NACL association.
+
 ### Step 2: Configure inbound rules
 
 1. Select the NACL.
@@ -579,9 +819,10 @@ Example:
 | Rule Number | Type | Protocol | Port | Source | Action |
 |---:|---|---|---|---|---|
 | 100 | SSH | TCP | 22 | Your IP/CIDR | ALLOW |
-| 110 | HTTP | TCP | 80 | 0.0.0.0/0 | ALLOW |
-| 120 | HTTPS | TCP | 443 | 0.0.0.0/0 | ALLOW |
-| `*` | All traffic | All | All | 0.0.0.0/0 | DENY |
+| 110 | HTTP | TCP | 80 | `0.0.0.0/0` | ALLOW |
+| 120 | HTTPS | TCP | 443 | `0.0.0.0/0` | ALLOW |
+| 130 | All ICMP - IPv4 | ICMP | All | Required source CIDR | ALLOW |
+| `*` | All traffic | All | All | `0.0.0.0/0` | DENY |
 
 ### Step 3: Configure outbound rules
 
@@ -593,8 +834,8 @@ Example:
 
 | Rule Number | Type | Protocol | Port | Destination | Action |
 |---:|---|---|---|---|---|
-| 100 | All traffic | All | All | 0.0.0.0/0 | ALLOW |
-| `*` | All traffic | All | All | 0.0.0.0/0 | DENY |
+| 100 | All traffic | All | All | `0.0.0.0/0` | ALLOW |
+| `*` | All traffic | All | All | `0.0.0.0/0` | DENY |
 
 > Note: The above is an illustrative configuration. For a restrictive custom NACL, explicitly allow the required return traffic and ephemeral ports. Otherwise, connections may fail even when the initial request is allowed.
 
@@ -602,11 +843,13 @@ Example:
 
 Suppose an EC2 instance receives an SSH request on port 22.
 
-The inbound rule must allow port 22.
-
-The response traffic must also be allowed by the outbound rules, typically using the relevant ephemeral destination port range.
+- The inbound NACL rule must allow the SSH request on port 22.
+- The outbound NACL rule must allow the response traffic to the client's ephemeral port.
+- The NACL on the other side must also allow the corresponding traffic in both directions.
 
 This is because NACL does not automatically allow return traffic.
+
+For ICMP Ping, allow the required ICMP traffic in both inbound and outbound directions on both subnet NACLs.
 
 ---
 
@@ -640,7 +883,7 @@ With Transit Gateway, each VPC can connect to the central gateway, simplifying t
 
 ### Basic steps
 
-1. Navigate to VPC → Transit Gateways.
+1. Navigate to **VPC → Transit Gateways**.
 2. Click **Create transit gateway**.
 3. Enter a name, such as `my-transit-gateway`.
 4. Configure the required options.
@@ -677,7 +920,7 @@ If inbound SSH (port 22) is allowed, response traffic is automatically allowed.
 
 **NACL:**
 
-If inbound SSH (port 22) is allowed, the outbound rules must also permit the response traffic.
+If inbound SSH (port 22) is allowed, the outbound rules must also permit the response traffic, typically using the relevant ephemeral port range.
 
 ## B. VPC Peering vs Transit Gateway
 
@@ -709,43 +952,59 @@ If inbound SSH (port 22) is allowed, the outbound rules must also permit the res
 
 3. **Route tables must be configured on both sides** of a peering connection.
 
-4. **Security Groups must allow the required traffic** from the other VPC's private CIDR or an appropriate supported Security Group reference.
+4. **The route table associated with the actual EC2 subnet must contain the peering route.** A route in an unrelated route table does not enable that subnet's traffic.
 
-5. **NACL is stateless**, whereas Security Groups are stateful.
+5. **Security Groups must allow the required traffic** from the other VPC's private CIDR or an appropriate supported Security Group reference.
 
-6. **NACL is attached to a subnet**, whereas Security Groups are attached to network interfaces.
+6. **NACL is stateless**, whereas Security Groups are stateful.
 
-7. **ENI is a virtual network card** that provides network connectivity to an EC2 instance.
+7. **NACL is attached to a subnet**, whereas Security Groups are associated with network interfaces.
 
-8. **Elastic IP is a static public IPv4 address** that can be reassociated with another supported resource.
+8. **ENI is a virtual network card** that provides network connectivity to an EC2 instance.
 
-9. **Disassociate and release are different operations.** Disassociation removes the association; release returns the address to AWS.
+9. **Elastic IP is a static public IPv4 address** that can be reassociated with another supported resource.
 
-10. **Transit Gateway is useful for connecting multiple VPCs** through a central network hub.
+10. **Disassociate and release are different operations.** Disassociation removes the association; release returns the address to AWS.
 
-11. **Auto-assign public IPv4 does not make a subnet public by itself.** A route to an Internet Gateway is also required.
+11. **Transit Gateway is useful for connecting multiple VPCs** through a central network hub.
 
-12. **A public subnet needs an Internet Gateway route** (`0.0.0.0/0 → IGW`) to provide internet routing.
+12. **Auto-assign public IPv4 does not make a subnet public by itself.** A route to an Internet Gateway is also required.
 
-13. **A private subnet does not require a public IP** to communicate with another VPC through VPC Peering.
+13. **A public subnet needs an Internet Gateway route** (`0.0.0.0/0 → IGW`) to provide internet routing.
 
-14. **VPC Peering traffic uses private IP addresses** for communication between the connected VPCs.
+14. **A private subnet does not require a public IP** to communicate with another VPC through VPC Peering.
 
-15. **NACL rules should account for ephemeral ports** when allowing return traffic.
+15. **VPC Peering traffic uses private IP addresses** for communication between the connected VPCs.
 
-16. **AWS public IPv4 addresses, including Elastic IPs, may incur charges.** Release unused Elastic IPs to avoid unnecessary costs.
+16. **NACL rules should account for ephemeral ports** when allowing TCP return traffic.
 
-17. **Use least-privilege rules** in Security Groups and NACLs. Allow only the required source IP ranges, protocols and ports.
+17. **AWS public IPv4 addresses, including Elastic IPs, may incur charges.** Release unused Elastic IPs to avoid unnecessary charges.
 
-18. **Both VPCs need their own network configuration.** Each VPC requires its own subnet, Internet Gateway, route table and EC2 configuration if independent internet access is required.
+18. **Use least-privilege rules** in Security Groups and NACLs. Allow only the required source IP ranges, protocols and ports.
 
-19. **VPC Peering does not automatically provide internet access.** Internet connectivity and VPC-to-VPC communication use separate routes.
+19. **Both VPCs need their own network configuration.** Each VPC requires its own subnet, route table and EC2 configuration. An Internet Gateway is required only if that VPC needs internet connectivity through it.
 
-20. **Use private IP addresses for communication over VPC Peering.** Public IP addresses are not required for private communication between peered VPCs.
+20. **VPC Peering does not automatically provide internet access.** Internet connectivity and VPC-to-VPC communication use separate routes.
 
-21. **An EC2 instance must have a route to the destination VPC and the destination must have a return route.** Both directions are required.
+21. **Use private IP addresses for communication over VPC Peering.** Public IP addresses are not required for private communication between peered VPCs.
 
-22. **For SSH between EC2 instances,** the destination Security Group must allow TCP port 22 from the source VPC or source instance as appropriate.
+22. **An EC2 instance must have a route to the destination VPC and the destination must have a return route.** Both directions are required.
+
+23. **For SSH between EC2 instances,** the destination Security Group must allow TCP port 22 from the source VPC or source instance as appropriate.
+
+24. **For two-way Ping between EC2 instances,** both destination Security Groups must permit inbound All ICMP - IPv4 from the opposite VPC CIDR.
+
+25. **SSH and Ping use different protocols.** Allowing TCP port 22 does not automatically permit ICMP traffic.
+
+26. **A Security Group is associated with a VPC through its network interfaces.** Separate Security Groups can be used in separate VPCs; they do not need to be shared.
+
+27. **VPC Peering can be used across different AWS Regions and accounts**, provided the required conditions and permissions are satisfied.
+
+28. **An ENI cannot be moved to another subnet after creation.** It must be created in the required subnet.
+
+29. **An ENI and the EC2 instance to which it is attached must be in the same Availability Zone.**
+
+30. **A primary ENI cannot be detached from an EC2 instance.** Secondary ENIs can be detached, subject to AWS restrictions.
 
 ---
 
@@ -763,6 +1022,37 @@ If inbound SSH (port 22) is allowed, the outbound rules must also permit the res
 | Route Table | Determines where network traffic is directed |
 | Subnet | Divides a VPC into smaller network ranges |
 | NAT Gateway | Allows private subnet resources to initiate outbound internet connections |
+
+<details>
+<summary><strong>Quick Revision: VPC Peering Connectivity Checklist</strong></summary>
+
+- [ ] Both VPC CIDRs are non-overlapping.
+- [ ] Peering connection status is Active.
+- [ ] Source subnet route table has a route to the destination VPC through the peering connection.
+- [ ] Destination subnet route table has a return route to the source VPC through the peering connection.
+- [ ] Route tables are correctly associated with the EC2 subnets.
+- [ ] Destination Security Group allows the required inbound protocol.
+- [ ] Source Security Group outbound rules allow the required traffic.
+- [ ] NACLs allow the required inbound and outbound traffic.
+- [ ] Linux firewall permits the required traffic.
+- [ ] Correct private IP addresses are used.
+- [ ] For two-way Ping, both Security Groups have the appropriate inbound ICMP rule.
+
+</details>
+
+<details>
+<summary><strong>Quick Revision: SSH vs Ping</strong></summary>
+
+| Feature | SSH | Ping |
+|---|---|---|
+| Protocol | TCP | ICMP |
+| Port | 22 | No port |
+| Security Group rule | SSH | All ICMP - IPv4 |
+| Purpose | Remote login | Test reachability |
+
+**Remember:** SSH working does not mean Ping will work. Both protocols require their own permissions.
+
+</details>
 
 ---
 
