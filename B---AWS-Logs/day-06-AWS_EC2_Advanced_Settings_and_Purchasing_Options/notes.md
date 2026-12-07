@@ -91,6 +91,7 @@ systemctl start apache2
 # Enable Apache to start automatically on boot
 systemctl enable apache2
 ```
+> #! --> called as hash-bang or shebang
 > A similar script can be written for nginx too.
 
 ### Explanation
