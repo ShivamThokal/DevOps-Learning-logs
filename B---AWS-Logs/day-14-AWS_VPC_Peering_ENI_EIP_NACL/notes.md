@@ -1,4 +1,4 @@
-# AWS VPC Peering, ENI, Elastic IP and NACL
+# AWS VPC Peering, ENI, Elastic IP, NACL and Bastion Host
 
 ## 1. VPC Peering
 
@@ -649,6 +649,8 @@ Suppose SSH is allowed but ICMP is not.
 
 **Remember:** For two-way Ping, configure inbound All ICMP - IPv4 in both Security Groups, using the other VPC's CIDR as the source.
 
+**Important term:** Bastion host / Jump server (see Section 6)
+
 ---
 
 ## 2. ENI (Elastic Network Interface)
@@ -898,7 +900,146 @@ With Transit Gateway, each VPC can connect to the central gateway, simplifying t
 
 ---
 
-# 6. Differences
+## 6. Bastion Host / Jump Host
+
+### What is a Bastion Host?
+
+A **bastion host** is a hardened server placed at the edge of a private network, usually in a public subnet. It acts as the single, tightly secured entry point into resources in private subnets.
+
+The word "bastion" comes from fortress design: a strong point built to take attacks.
+
+**Typical characteristics**
+
+- Minimal software installed and a locked-down OS.
+- Strict Security Group rules (for example, SSH only from your office or home IP).
+- Heavy logging and monitoring.
+- No other services running on it.
+
+### What is a Jump Host?
+
+A **jump host** (jump server / jump box) is a server you SSH into first, and then "jump" from it to other machines that are not directly reachable.
+
+The focus is on the **access pattern**, not on how hardened the server is.
+
+### Bastion Host vs Jump Host
+
+The two terms are often used interchangeably.
+
+- **Bastion host** → emphasis on security and hardening.
+- **Jump host** → emphasis on the hop-through access pattern.
+
+> A bastion host *is* a jump host, but a jump host is not necessarily hardened enough to be called a bastion host.
+
+### Architecture
+
+```text
+You → Bastion Host (public subnet) → Private Servers (private subnet)
+```
+
+- Private servers have **no public IP**.
+- The only way in is through the bastion host.
+- The bastion host has a public IP (or Elastic IP) and sits in a public subnet with a route to an Internet Gateway.
+
+### Practical: Bastion Host with a Private EC2
+
+This can be built inside a VPC like `vpc1` from the VPC Peering practical.
+
+| Resource | Example |
+|---|---|
+| Public subnet | `subnet1` (route to Internet Gateway) |
+| Private subnet | `private-subnet1` (no route to Internet Gateway) |
+| Bastion EC2 | `bastion-host` (public subnet, public IP) |
+| Private EC2 | `private-ec2` (private subnet, no public IP) |
+| Bastion Security Group | `sg-bastion` |
+| Private Security Group | `sg-private` |
+
+**Steps**
+
+1. Create a private subnet in the VPC (for example `192.168.2.0/24`).
+2. Make sure the private subnet's route table has **no** `0.0.0.0/0 → Internet Gateway` route.
+3. Launch `bastion-host` in the public subnet with auto-assign public IPv4 enabled.
+4. Launch `private-ec2` in the private subnet with auto-assign public IPv4 disabled.
+5. Configure the Security Groups as shown below.
+6. SSH to the bastion host, then to the private EC2 (or use `ProxyJump`).
+
+**Security Group of the bastion host (`sg-bastion`)**
+
+Inbound rules:
+
+| Type | Protocol | Port | Source |
+|---|---|---|---|
+| SSH | TCP | 22 | Your public IP/CIDR only |
+
+**Security Group of the private EC2 (`sg-private`)**
+
+Inbound rules:
+
+| Type | Protocol | Port | Source |
+|---|---|---|---|
+| SSH | TCP | 22 | `sg-bastion` (or the bastion's private IP/CIDR) |
+
+> Referencing `sg-bastion` as the source means only instances in that Security Group can reach the private EC2 over SSH.
+
+### Connecting through the Bastion Host
+
+**Option 1: `ProxyJump` one-liner (recommended)**
+
+```bash
+ssh -i "mykey.pem" -J ubuntu@<BASTION-PUBLIC-IP> ubuntu@<PRIVATE-EC2-PRIVATE-IP>
+```
+
+**Option 2: `~/.ssh/config`**
+
+```text
+Host bastion
+    HostName <BASTION-PUBLIC-IP>
+    User ubuntu
+    IdentityFile ~/.ssh/mykey.pem
+
+Host private-ec2
+    HostName <PRIVATE-EC2-PRIVATE-IP>
+    User ubuntu
+    IdentityFile ~/.ssh/mykey.pem
+    ProxyJump bastion
+```
+
+Then connect with:
+
+```bash
+ssh private-ec2
+```
+
+**Option 3: Agent forwarding (use cautiously)**
+
+```bash
+ssh -A ubuntu@<BASTION-PUBLIC-IP>
+```
+
+> `ProxyJump` is safer than agent forwarding (`-A`) because your private key never sits on the bastion host and no agent socket is exposed on it.
+
+### Best Practices
+
+- Use **SSH keys**, not passwords.
+- Never copy private key files onto the bastion host.
+- Restrict inbound SSH on the bastion to **known IPs only**.
+- Prefer `ProxyJump` over agent forwarding.
+- Enable logging and monitoring on the bastion host.
+- Keep the bastion host patched and run nothing else on it.
+- Stop the bastion when it is not needed.
+- Consider managed alternatives such as **AWS Systems Manager Session Manager**, which does not require an open SSH port or a public IP.
+
+### Bastion Host and VPC Peering
+
+A bastion host can also be used to reach private instances in a peered VPC, as long as:
+
+- The VPC Peering connection is Active.
+- Route tables on both sides have routes to the other VPC's CIDR.
+- The destination Security Group allows SSH from the bastion's private IP or Security Group (a Security Group reference works across peered VPCs in the same Region).
+- NACLs allow the required TCP traffic and ephemeral return ports.
+
+---
+
+# 7. Differences
 
 ## A. Security Group vs NACL
 
@@ -942,9 +1083,19 @@ If inbound SSH (port 22) is allowed, the outbound rules must also permit the res
 | Attachment | Attached to EC2 | Associated with supported network resources |
 | Main use | Network connectivity and interface flexibility | Fixed public IP connectivity |
 
+## D. Bastion Host vs Jump Host
+
+| Feature | Bastion Host | Jump Host |
+|---|---|---|
+| Emphasis | Security and hardening | Access pattern (hop through one server) |
+| Hardening | Always hardened and locked down | Not necessarily hardened |
+| Typical location | Public subnet at the network edge | Any reachable server |
+| Purpose | Single secure entry point to a private network | Reach machines that are not directly accessible |
+| Relationship | Every bastion host is a jump host | Not every jump host is a bastion host |
+
 ---
 
-# 7. Important Notes
+# 8. Important Notes
 
 1. **VPC Peering is non-transitive.** If VPC 1 peers with VPC 2, and VPC 2 peers with VPC 3, VPC 1 cannot automatically communicate with VPC 3.
 
@@ -1006,9 +1157,21 @@ If inbound SSH (port 22) is allowed, the outbound rules must also permit the res
 
 30. **A primary ENI cannot be detached from an EC2 instance.** Secondary ENIs can be detached, subject to AWS restrictions.
 
+31. **A bastion host is a hardened jump host** placed in a public subnet to act as the single secure entry point to private servers.
+
+32. **Private servers behind a bastion host should have no public IP.** Access to them goes only through the bastion.
+
+33. **Restrict SSH on the bastion host to known IPs only,** and allow SSH on the private servers only from the bastion's Security Group or private IP.
+
+34. **Prefer `ProxyJump` (`ssh -J`) over agent forwarding (`-A`)** because your private key never sits on the bastion.
+
+35. **Never copy private key files onto a bastion host.**
+
+36. **AWS Systems Manager Session Manager is a managed alternative** to a bastion host that avoids an open SSH port and a public IP.
+
 ---
 
-# 8. Quick Revision
+# 9. Quick Revision
 
 | AWS Component | Main Purpose |
 |---|---|
@@ -1022,6 +1185,9 @@ If inbound SSH (port 22) is allowed, the outbound rules must also permit the res
 | Route Table | Determines where network traffic is directed |
 | Subnet | Divides a VPC into smaller network ranges |
 | NAT Gateway | Allows private subnet resources to initiate outbound internet connections |
+| Bastion Host | Hardened public entry point used to reach private servers |
+| Jump Host | Intermediate server used to hop to machines that are not directly reachable |
+| Session Manager | AWS managed access to instances without an open SSH port |
 
 <details>
 <summary><strong>Quick Revision: VPC Peering Connectivity Checklist</strong></summary>
@@ -1051,6 +1217,20 @@ If inbound SSH (port 22) is allowed, the outbound rules must also permit the res
 | Purpose | Remote login | Test reachability |
 
 **Remember:** SSH working does not mean Ping will work. Both protocols require their own permissions.
+
+</details>
+
+<details>
+<summary><strong>Quick Revision: Bastion Host Checklist</strong></summary>
+
+- [ ] Bastion host is in a public subnet with a route to the Internet Gateway.
+- [ ] Bastion host has a public IPv4 address (or Elastic IP).
+- [ ] Private EC2 is in a private subnet with no public IP.
+- [ ] `sg-bastion` allows SSH (TCP 22) only from your IP/CIDR.
+- [ ] `sg-private` allows SSH (TCP 22) only from `sg-bastion` or the bastion's private IP.
+- [ ] NACLs allow SSH and the ephemeral return ports.
+- [ ] Connecting with `ProxyJump` instead of copying keys to the bastion.
+- [ ] Bastion host is patched, logged and runs nothing else.
 
 </details>
 
