@@ -42,3 +42,6 @@
 - [Day 14 - AWS VPC Peering, ENI, EIP, NACL](B---AWS-Logs/day-14-AWS_VPC_Peering_ENI_EIP_NACL/notes.md)
 - [Day 15 - AWS Placement Groups and Load Balancing](B---AWS-Logs/day-15-AWS_Placement_Groups_and_Load_Balancing/notes.md)
 - [Day 16 - AWS ALB Practical (Nginx & Apache)](B---AWS-Logs/day-16-AWS-ALB-Practical-Nginx-Apache/notes.md)
+- [Day 17 - AWS Auto Scaling](B---AWS-Logs/day-17-AWS_Auto_Scaling/notes.md)
+- [Day 18 - Auto Scaling Project](B---AWS-Logs/day-18-Autoscaling_Project/notes.md)
+- [Day 19 - AWS IAM Users, Groups and Policies](B---AWS-Logs/day-19-AWS_IAM_Users_Groups_and_Policies/notes.md)
