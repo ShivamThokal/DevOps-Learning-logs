@@ -694,3 +694,6 @@ For a production environment, a common architecture is:
 User → Application Load Balancer → Auto Scaling Group → Multiple EC2 Instances across Availability Zones.
 
 This architecture improves availability, scalability, and fault tolerance.
+
+---
+**Dated:** * 8 December 2026
