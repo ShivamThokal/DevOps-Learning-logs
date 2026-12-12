@@ -1143,6 +1143,7 @@ To identify unhealthy backend targets and prevent new traffic from being forward
 
 **Dynamic:**
 - Least Connections.
+- Weighted least connection
 - Least Time.
 
 AWS-specific algorithms and behavior should be distinguished from these general algorithm categories.
