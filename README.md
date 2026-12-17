@@ -45,3 +45,7 @@
 - [Day 17 - AWS Auto Scaling](B---AWS-Logs/day-17-AWS_Auto_Scaling/notes.md)
 - [Day 18 - Auto Scaling Project](B---AWS-Logs/day-18-Autoscaling_Project/notes.md)
 - [Day 19 - AWS IAM Users, Groups and Policies](B---AWS-Logs/day-19-AWS_IAM_Users_Groups_and_Policies/notes.md)
+- [Day 20 - AWS S3](B---AWS-Logs/day-20-AWS-S3/notes.md)
+- [Day 21 - AWS S3 Storage classes and Lifecycle Rules](B---AWS-Logs/day-21-AWS_S3_Storage_Classes_and_Lifecycle_Rules/notes.md)
+- [Day 22 - AWS CLI IAM Users and Groups](B---AWS-Logs/day-22-AWS_CLI_IAM_Users_and_Groups_Notes/notes.md)
+- [Day 23 - AWS CloudWatch Dashboard and Alarms](B---AWS-Logs/day-23-AWS_CloudWatch_Dashboards_and_Alarms_Notes/notes.md)
