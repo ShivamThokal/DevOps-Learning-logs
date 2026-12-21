@@ -50,3 +50,4 @@
 - [Day 22 - AWS CLI IAM Users and Groups](B---AWS-Logs/day-22-AWS_CLI_IAM_Users_and_Groups_Notes/notes.md)
 - [Day 23 - AWS CloudWatch Dashboard and Alarms](B---AWS-Logs/day-23-AWS_CloudWatch_Dashboards_and_Alarms_Notes/notes.md)
 - [Day 24 - AWS EC2 CloudWatch Agent Logs](B---AWS-Logs/day-24-AWS_EC2_CloudWatch_Agent_Logs_Notes/notes.md)
+- [Day 25 - AWS RDS and MySQL](B---AWS-Logs/day-25-AWS_RDS_MySQL/notes.md)
