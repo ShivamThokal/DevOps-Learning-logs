@@ -53,3 +53,4 @@
 - [Day 25 - AWS RDS and MySQL](B---AWS-Logs/day-25-AWS_RDS_MySQL/notes.md)
 - [Day 26 - Student Enquiry Project](B---AWS-Logs/day-26-Project-Student_Enquiry/notes.md)
 - [Day 27 DNS and Route 53](B---AWS-Logs/day-27-DNS-Route_53/notes.md)
+- [Day 28 Route 53 Routing Policies and CloudFront](B---AWS-Logs/day-28-R53_routing_policies-CloudFront/notes.md)
