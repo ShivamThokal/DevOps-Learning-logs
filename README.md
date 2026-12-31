@@ -55,3 +55,7 @@
 - [Day 27 DNS and Route 53](B---AWS-Logs/day-27-DNS-Route_53/notes.md)
 - [Day 28 Route 53 Routing Policies and CloudFront](B---AWS-Logs/day-28-R53_routing_policies-CloudFront/notes.md)
 - [Day 29 AWS Lambda](B---AWS-Logs/day-29-AWS-Lambda/notes.md)
+
+## ♾️ DevOps
+
+- [Day 01 SDLC modals and DevOps Introduction](C---DevOps/day-01-SDLC_modals-DevOps_Intro/notes.md)
