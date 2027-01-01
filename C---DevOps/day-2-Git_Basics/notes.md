@@ -40,7 +40,7 @@ There are two types of Version Control Systems:
 
 ## CVCS vs DVCS
 
-<!-- ![CVCS vs DVCS Architecture](images/cvcs-vs-dvcs.png) -->
+![CVCS vs DVCS Architecture](images/cvcs_vs_dvcs.png)
 ---
 
 # Lifecycle of Git
