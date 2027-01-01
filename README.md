@@ -60,4 +60,5 @@
 
 ## ♾️ DevOps
 
-- [Day 01 SDLC modals and DevOps Introduction](C---DevOps/day-01-SDLC_modals-DevOps_Intro/notes.md)
+- [Day 1 SDLC modals and DevOps Introduction](C---DevOps/day-01-SDLC_modals-DevOps_Intro/notes.md)
+- [Day 2 Git basics](C---DevOps/day-2-Git_Basics/notes.md)
