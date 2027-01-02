@@ -1,6 +1,4 @@
-import pypandoc
-
-md = r"""# DNS and Amazon Route 53
+# DNS and Amazon Route 53
 
 ## 1. What is DNS?
 
