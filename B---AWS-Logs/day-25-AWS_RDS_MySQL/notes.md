@@ -34,7 +34,7 @@ A Read Replica is a copy of the primary database used to handle read-only querie
 - Multiple read replicas can be created depending on workload requirements.
 - Data is generally replicated asynchronously from the primary database to replicas.
 
-![Amazon RDS Read Replica Architecture](images\rds-read-replica-architecture.png)
+![Amazon RDS Read Replica Architecture](images/rds-read-replica-architecture.png)
 
 ### Example
 
@@ -77,7 +77,7 @@ Instead of sending all requests to the primary database:
 
 Amazon RDS Proxy is a fully managed database proxy that sits between an application and an RDS database.
 
-![Amazon RDS Proxy Architecture](images\rds-proxy-architecture.png)
+![Amazon RDS Proxy Architecture](images/rds-proxy-architecture.png)
 
 ### Why do we use RDS Proxy?
 
